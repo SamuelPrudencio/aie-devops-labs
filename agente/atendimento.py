@@ -1,11 +1,8 @@
-"""Agente de atendimento da Quantum Commerce (versão mínima para os laboratórios).
+"""Atendimento multiagente da Quantum Commerce.
 
-Roteador (LLM) → recuperação (RAG por palavras sobre politicas/) → especialista (LLM).
-
-É um substituto simples do multiagente LangGraph/CrewAI construído nas outras
-disciplinas do MBA: o que importa aqui é a ESTEIRA que testa o agente, não o
-agente em si. Para plugar o agente do seu grupo, mantenha a função atender()
-devolvendo o mesmo dicionário.
+classificador (LLM) → orquestrador (function calling) → especialista da área (RAG + parecer).
+O grafo LangGraph está em quantum/; os prompts versionados, em prompts/.
+atender() é o contrato usado pelo golden dataset, pela API e pelo Lambda.
 """
 
 import json
@@ -16,6 +13,7 @@ from functools import cache
 from pathlib import Path
 
 import llm
+from quantum import grafo, rag
 
 PASTA = Path(__file__).parent
 CATEGORIAS = [
@@ -84,23 +82,23 @@ def classificar(chamado: str) -> str:
     return categoria if categoria in CATEGORIAS else "indefinida"
 
 
+def buscar(consulta: str, chamado: str, categoria: str) -> list[dict]:
+    """Trechos para o especialista: a política indicada para o caso e depois as demais pelo BM25."""
+    nomes = [recuperar(chamado, categoria)["documento"], *rag.ordenar(consulta, politicas())]
+    return [{"documento": n, "texto": politicas()[n]} for n in dict.fromkeys(nomes)]
+
+
+@cache
+def _grafo():
+    return grafo.construir(classificar, buscar, prompt, preencher, lambda texto: llm.completar(texto))
+
+
 def atender(chamado: str) -> dict:
-    categoria = classificar(chamado)
-    trecho = recuperar(chamado, categoria)
-    resposta = llm.completar(
-        preencher(
-            prompt("especialista"),
-            categoria=categoria,
-            documento=trecho["documento"],
-            contexto=trecho["texto"],
-            chamado=chamado,
-        ),
-        max_tokens=160,
-    )
+    estado = _grafo().invoke({"chamado": chamado})
     return {
-        "categoria": categoria,
-        "documento": trecho["documento"],
-        "resposta": resposta.strip(),
+        "categoria": estado["categoria"],
+        "documento": estado["documento"],
+        "resposta": estado["resposta"].strip(),
         "prompt_versao": PROMPT_VERSAO,
         "modelo": f"{llm.PROVEDOR}:{llm.MODELO}",
     }

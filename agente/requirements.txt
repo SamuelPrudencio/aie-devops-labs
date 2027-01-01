@@ -1,5 +1,8 @@
 # Dependências do agente em produção (Azure Web Apps instala este arquivo no deploy)
-openai==1.82.0
+openai==3.77.0
+langchain-core==1.6.3
+langchain-openai==1.6.2
+langgraph==1.2.11
 boto3==1.38.23
 fastapi==0.115.12
 uvicorn[standard]==0.34.2

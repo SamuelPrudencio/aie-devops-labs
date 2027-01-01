@@ -1,2 +1,6 @@
 # O boto3 (provedor Bedrock) já vem na imagem do Lambda; só o cliente OpenAI-compatível é extra.
-openai==1.82.0
+openai==3.77.0
+langchain-core==1.6.3
+langchain-openai==1.6.2
+langgraph==1.2.11
+pydantic>=2.10

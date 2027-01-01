@@ -52,9 +52,16 @@ def _openai(prompt: str, temperatura: float, max_tokens: int) -> str:
         messages=[{"role": "user", "content": prompt}],
         temperature=temperatura,
         max_tokens=max_tokens,
-        seed=int(os.environ.get("LLM_SEED", "42")),  # reduz o ruído entre execuções do gate
+        **_semente(),
     )
     return resposta.choices[0].message.content or ""
+
+
+def _semente() -> dict:
+    """seed reduz o ruído entre execuções do gate. A API do Gemini recusa o parâmetro."""
+    if "googleapis.com" in os.environ.get("LLM_BASE_URL", ""):
+        return {}
+    return {"seed": int(os.environ.get("LLM_SEED", "42"))}
 
 
 def _bedrock(prompt: str, temperatura: float, max_tokens: int) -> str:
